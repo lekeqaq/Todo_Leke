@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary-accent: #6366f1;
+  --color-secondary-bg: #f8fafc;
+  --color-task-card: #ffffff;
+  --color-completed-text: #9ca3af;
+
+  --shadow-3xl: 0 35px 60px -15px rgba(0, 0, 0, 0.2);
+  --shadow-neumorphic: 5px 5px 10px #c5c5c5, -5px -5px 10px #ffffff;
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    background: transparent;
+}
+
+html {
+    background: transparent;
+}
+
+/* Custom scrollbar */
+.task-list::-webkit-scrollbar {
+    width: 6px;
+}
+.task-list::-webkit-scrollbar-thumb {
+    background-color: #a5b4fc; /* Lavender color */
+    border-radius: 10px;
+}
+.task-list::-webkit-scrollbar-track {
+    background: #e0e7ff; /* Lighter background */
+    border-radius: 10px;
+}
+
+/* Electron drag regions */
+.drag-region {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Toast Animation */
+.toast-enter-active,
+.toast-leave-active {
+  transition: all 0.3s ease;
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 20px);
+}
