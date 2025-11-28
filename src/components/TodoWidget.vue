@@ -33,12 +33,53 @@ watch(tasks, (newTasks) => {
   localStorage.setItem('todo-tasks', JSON.stringify(newTasks));
 }, { deep: true });
 
-const sortedTasks = computed(() => {
-  return [...tasks.value].sort((a, b) => {
-    if (a.completed !== b.completed) {
-      return a.completed ? 1 : -1;
+const getTaskDateLabel = (timestamp: number) => {
+  const date = new Date(timestamp);
+  const today = new Date();
+  const yesterday = new Date(today.getTime());
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  if (date.toDateString() === today.toDateString()) {
+    return '今天';
+  } else if (date.toDateString() === yesterday.toDateString()) {
+    return '昨天';
+  } else {
+    return `${date.getMonth() + 1}月${date.getDate()}日`;
+  }
+};
+
+const groupedTasks = computed(() => {
+  const result: { label: string; tasks: Task[] }[] = [];
+  
+  // Sort by time (newest first) to determine group order
+  const sortedByTime = [...tasks.value].sort((a: Task, b: Task) => b.createdAt - a.createdAt);
+
+  sortedByTime.forEach((task: Task) => {
+    const label = getTaskDateLabel(task.createdAt);
+    let group: { label: string; tasks: Task[] } | undefined;
+    for (let i = 0; i < result.length; i++) {
+      if (result[i].label === label) {
+        group = result[i];
+        break;
+      }
     }
-    return a.createdAt - b.createdAt;
+    
+    if (!group) {
+      group = { label, tasks: [] };
+      result.push(group);
+    }
+    group.tasks.push(task);
+  });
+
+  return result.map(group => {
+    // Sort within group: completed last, then by creation time (oldest first like before)
+    const sorted = group.tasks.sort((a: Task, b: Task) => {
+      if (a.completed !== b.completed) {
+        return a.completed ? 1 : -1;
+      }
+      return a.createdAt - b.createdAt;
+    });
+    return { label: group.label, tasks: sorted };
   });
 });
 
@@ -69,7 +110,15 @@ const addTask = () => {
 };
 
 const toggleTask = (taskId: string) => {
-  const task = tasks.value.find(t => t.id === taskId);
+  const tasksArr = tasks.value;
+  let task: Task | undefined;
+  for (let i = 0; i < tasksArr.length; i++) {
+    if (tasksArr[i].id === taskId) {
+      task = tasksArr[i];
+      break;
+    }
+  }
+  
   if (task) {
     task.completed = !task.completed;
     showMessage(`任务状态已切换为 ${task.completed ? '完成' : '未完成'}`, 'info');
@@ -77,7 +126,15 @@ const toggleTask = (taskId: string) => {
 };
 
 const deleteTask = (taskId: string) => {
-  const index = tasks.value.findIndex(t => t.id === taskId);
+  const tasksArr = tasks.value;
+  let index = -1;
+  for (let i = 0; i < tasksArr.length; i++) {
+    if (tasksArr[i].id === taskId) {
+      index = i;
+      break;
+    }
+  }
+  
   if (index !== -1) {
     tasks.value.splice(index, 1);
     showMessage('任务已删除', 'error');
@@ -147,33 +204,38 @@ const getBorderColor = (index: number) => borderColors[index % borderColors.leng
     </div>
 
     <!-- Task List -->
-    <div class="task-list h-96 overflow-y-auto pr-2 space-y-4">
+    <div class="task-list h-96 overflow-y-auto pr-2 space-y-6">
       <div v-if="tasks.length === 0" class="text-center py-8 text-lg text-gray-500 bg-secondary-bg p-4 rounded-xl shadow-inner">
         🎉 恭喜！所有任务已完成。现在添加一个新任务吧！
       </div>
 
-      <div 
-        v-for="(task, index) in sortedTasks" 
-        :key="task.id"
-        :class="[
-          'flex items-center bg-task-card p-4 rounded-xl shadow-md border-l-4 transition-all duration-300',
-          getBorderColor(index),
-          task.completed ? 'opacity-50 line-through text-completed-text' : 'hover:shadow-lg'
-        ]"
-      >
-        <input 
-          type="checkbox" 
-          :checked="task.completed" 
-          @change="toggleTask(task.id)"
-          :class="[
-            'form-checkbox h-5 w-5 rounded-full mr-4 cursor-pointer',
-            task.completed ? 'text-green-500 border-green-300 focus:ring-green-400' : 'text-primary-accent border-indigo-300 focus:ring-primary-accent'
-          ]"
-        >
-        <span :class="['flex-grow truncate', task.completed ? '' : 'text-gray-800 font-medium']">{{ task.text }}</span>
-        <button @click="deleteTask(task.id)" class="ml-4 text-gray-300 hover:text-red-500 transition-colors duration-200 p-1 rounded-full hover:bg-red-50">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-        </button>
+      <div v-for="group in groupedTasks" :key="group.label">
+        <h3 class="text-sm font-bold text-gray-400 sticky top-0 bg-secondary-bg z-10 py-2 pl-1">{{ group.label }}</h3>
+        <div class="space-y-4 pt-2">
+          <div 
+            v-for="(task, index) in group.tasks" 
+            :key="task.id"
+            :class="[
+              'flex items-center bg-task-card p-4 rounded-xl shadow-md border-l-4 transition-all duration-300',
+              getBorderColor(index),
+              task.completed ? 'opacity-50 line-through text-completed-text' : 'hover:shadow-lg'
+            ]"
+          >
+            <input 
+              type="checkbox" 
+              :checked="task.completed" 
+              @change="toggleTask(task.id)"
+              :class="[
+                'form-checkbox h-5 w-5 rounded-full mr-4 cursor-pointer',
+                task.completed ? 'text-green-500 border-green-300 focus:ring-green-400' : 'text-primary-accent border-indigo-300 focus:ring-primary-accent'
+              ]"
+            >
+            <span :class="['flex-grow truncate', task.completed ? '' : 'text-gray-800 font-medium']" :title="task.text">{{ task.text }}</span>
+            <button @click="deleteTask(task.id)" class="ml-4 text-gray-300 hover:text-red-500 transition-colors duration-200 p-1 rounded-full hover:bg-red-50">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+          </div>
+        </div>
       </div>
 
       <div v-if="tasks.length > 0" class="text-center py-4 text-sm text-gray-400">
@@ -186,7 +248,7 @@ const getBorderColor = (index: number) => borderColors[index % borderColors.leng
       <div 
         v-if="messageBox.visible"
         :class="[
-          'absolute bottom-8 left-1/2 transform -translate-x-1/2 px-4 py-2 rounded-full shadow-lg text-sm font-medium text-white z-50 flex items-center gap-2 whitespace-nowrap',
+          'absolute bottom-8 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-2xl shadow-lg text-sm font-medium text-white z-50 flex items-center gap-2 max-w-[85%] w-auto text-center break-words',
           messageBox.type === 'success' ? 'bg-green-500' : messageBox.type === 'error' ? 'bg-red-500' : 'bg-indigo-500'
         ]"
       >
