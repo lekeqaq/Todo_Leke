@@ -1,0 +1,28 @@
+appId: com.todo.app
+productName: Todo
+directories:
+  output: dist_electron
+  buildResources: build
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  artifactName: ${name}-setup.${ext}
+  shortcutName: ${productName}
+  uninstallDisplayName: ${productName}
+  createDesktopShortcut: always
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+portable:
+  artifactName: ${name}-portable.${ext}
+files:
+  - dist/**/*
+  - electron/**/*
+  - build/icon.ico
